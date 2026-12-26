@@ -179,6 +179,7 @@ Options:
   -M, --minutes <MINUTES>  Add minutes to the timer
   -H, --hours <HOURS>      Add hours to the timer
   -k, --kill               Terminate the application when the timer finishes
+      --block-browsers     Close Firefox and Chrome if reopened during the timer (Linux)
   -h, --help               Print help
 ```
 
@@ -197,6 +198,10 @@ Options:
 > 
 > The timer converts time units by itself, so that e.g. `$ clock-rs timer -M 90` starts a timer with 1 hour and 30 minutes.  
 > The maximum timer duration is 99 hours, 59 minutes and 59 seconds.
+
+On Linux with procps installed, run `clock-rs timer -M 25 --block-browsers` for a 25-minute focus session. If Firefox or Chrome is running, save your work, quit the browser completely, and press Enter to recheck. Type `q` and press Enter to cancel. The countdown starts after the check passes.
+
+Every half second, clock-rs uses `pkill` to send SIGTERM to matching processes owned by your user across all sessions. Reopened browsers may appear briefly and unsaved work may be lost. Blocking continues while paused, stops at zero or on exit, and resumes on restart.
 
 Press <kbd>P</kbd> to toggle the pause on the timer or stopwatch, and <kbd>R</kbd> to restart.  
 To exit the application, press <kbd>Escape</kbd>, <kbd>Q</kbd>, or <kbd>Ctrl + C</kbd>.

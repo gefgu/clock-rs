@@ -4,7 +4,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
         Arc,
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use clap::Parser;
@@ -32,6 +32,7 @@ use crate::{
 
 pub struct State {
     clock: Clock,
+    block_browsers: bool,
 }
 
 impl State {
@@ -42,13 +43,25 @@ impl State {
 
         args.overwrite(&mut config)?;
 
+        let block_browsers = matches!(&mode, Some(Mode::Timer(args)) if args.block_browsers);
         let clock_mode = Self::clock_mode(mode, &config)?;
         let mut clock = Clock::new(config, clock_mode);
 
         let (width, height) = terminal::size().map_err(Error::Io)?;
         clock.update_padding(width, height)?;
 
-        Ok(Self { clock })
+        if block_browsers {
+            if let ClockMode::Counter(counter) = &mut clock.mode {
+                if counter.timer_active() {
+                    crate::browsers::prepare()?;
+                    counter.restart();
+                }
+            }
+        }
+        Ok(Self {
+            clock,
+            block_browsers,
+        })
     }
 
     fn clock_mode(mode: Option<Mode>, config: &Config) -> Result<ClockMode, Error> {
@@ -57,6 +70,7 @@ impl State {
             minutes,
             hours,
             kill,
+            ..
         } = match mode {
             Some(Mode::Clock) | None => {
                 return Ok(ClockMode::Time {
@@ -105,6 +119,7 @@ impl State {
         #[cfg(unix)]
         flag::register(consts::SIGUSR1, Arc::clone(&reload_config))?;
 
+        let mut next_check = Instant::now();
         loop {
             if reload_config.swap(false, Ordering::Relaxed) {
                 self.reload_config()?;
@@ -112,7 +127,17 @@ impl State {
 
             self.render()?;
 
-            if !event::poll(self.clock.interval)? {
+            let mut timeout = self.clock.interval;
+            if self.block_browsers
+                && matches!(&self.clock.mode, ClockMode::Counter(c) if c.timer_active())
+            {
+                if Instant::now() >= next_check {
+                    crate::browsers::enforce()?;
+                    next_check = Instant::now() + Duration::from_millis(500);
+                }
+                timeout = timeout.min(next_check.saturating_duration_since(Instant::now()));
+            }
+            if !event::poll(timeout)? {
                 continue;
             }
 

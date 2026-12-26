@@ -58,16 +58,23 @@ impl Counter {
         }
     }
 
-    pub fn get_time(&self) -> (u32, u32, u32) {
-        let mut elapsed = if self.paused {
+    pub fn timer_active(&self) -> bool {
+        matches!(self.ty, CounterType::Timer { duration, .. } if self.elapsed() < duration)
+    }
+
+    fn elapsed(&self) -> Duration {
+        if self.paused {
             match self.last_pause {
                 Some(last_pause) => last_pause.duration_since(self.start),
                 _ => Duration::from_secs(0),
             }
         } else {
             self.start.elapsed()
-        };
+        }
+    }
 
+    pub fn get_time(&self) -> (u32, u32, u32) {
+        let mut elapsed = self.elapsed();
         let mut secs = elapsed.as_secs() as u32;
 
         if let CounterType::Timer { duration, kill } = self.ty {

@@ -1,3 +1,4 @@
+mod browsers;
 mod character;
 mod cli;
 mod clock;

@@ -75,4 +75,7 @@ pub struct TimerArgs {
     #[doc = "Terminate the application when the timer finishes"]
     #[clap(long, short)]
     pub kill: bool,
+    /// Ask you to close Firefox and Chrome, then quit them if reopened (Linux)
+    #[clap(long)]
+    pub block_browsers: bool,
 }
